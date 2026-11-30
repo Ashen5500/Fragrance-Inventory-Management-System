@@ -1,0 +1,151 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireStaffApi } from "@/lib/auth";
+import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { calculateInventoryValuation, type InventoryPoolState } from "@/lib/domain/inventory-engine";
+
+export async function GET(req: NextRequest) {
+  const auth = await requireStaffApi("reports.profit");
+  if (!auth.ok) return auth.response;
+
+  const db = createAdminSupabaseClient() ?? auth.supabase;
+  const from = req.nextUrl.searchParams.get("from") || "2000-01-01";
+  const to = req.nextUrl.searchParams.get("to") || "2099-12-31";
+
+  const [salesRes, purchasesRes, expensesRes, productsRes, pkgRes, suppliersRes, customersRes] =
+    await Promise.all([
+      db
+        .from("sales")
+        .select(
+          "*, customers(name), users(full_name), sale_items(*, products(name, sku, brands(name), categories(name))), sale_payments(*, payment_methods(name))"
+        )
+        .eq("status", "completed")
+        .gte("sale_date", `${from}T00:00:00Z`)
+        .lte("sale_date", `${to}T23:59:59Z`)
+        .order("sale_date", { ascending: false }),
+      db
+        .from("purchases")
+        .select("*, suppliers(name)")
+        .gte("purchase_date", from)
+        .lte("purchase_date", to)
+        .order("purchase_date", { ascending: false }),
+      db
+        .from("expenses")
+        .select("*, expense_categories(name)")
+        .gte("expense_date", from)
+        .lte("expense_date", to)
+        .order("expense_date", { ascending: false }),
+      db
+        .from("products")
+        .select("*, brands(name), categories(name), inventory_balances(*), decant_products(*)")
+        .eq("status", "active"),
+      db.from("packaging_products").select("*, packaging_inventory(*)").eq("is_active", true),
+      db.from("suppliers").select("id, name, code, current_balance").order("current_balance", { ascending: false }),
+      db.from("customers").select("id, name, code, outstanding_balance").order("outstanding_balance", { ascending: false }),
+    ]);
+
+  const sales = salesRes.data ?? [];
+  const purchases = purchasesRes.data ?? [];
+  const expenses = expensesRes.data ?? [];
+
+  const revenue = sales.reduce((s, x) => s + Number(x.total_amount ?? 0), 0);
+  const cogs = sales.reduce((s, x) => s + Number(x.total_cost ?? 0), 0);
+  const grossProfit = sales.reduce((s, x) => s + Number(x.gross_profit ?? 0), 0);
+  const totalExpenses = expenses.reduce((s, x) => s + Number(x.amount ?? 0), 0);
+  const netProfit = grossProfit - totalExpenses;
+  const totalPurchases = purchases.reduce((s, x) => s + Number(x.total_amount ?? 0), 0);
+
+  const byProduct = new Map<string, { name: string; qty: number; ml: number; revenue: number; cost: number; profit: number }>();
+  const byDecantSize = new Map<string, { size: string; qty: number; revenue: number; profit: number }>();
+  const byBrand = new Map<string, { brand: string; revenue: number; profit: number }>();
+  const byMethod = new Map<string, { method: string; amount: number }>();
+
+  for (const s of sales) {
+    for (const pm of s.sale_payments ?? []) {
+      const mName = pm.payment_methods?.name ?? "Other";
+      const prev = byMethod.get(mName) ?? { method: mName, amount: 0 };
+      prev.amount += Number(pm.amount ?? 0);
+      byMethod.set(mName, prev);
+    }
+    for (const it of s.sale_items ?? []) {
+      const pName = it.products?.name ?? "Item";
+      const pEntry = byProduct.get(pName) ?? { name: pName, qty: 0, ml: 0, revenue: 0, cost: 0, profit: 0 };
+      pEntry.qty += Number(it.quantity ?? 0);
+      pEntry.ml += Number(it.total_ml ?? 0);
+      pEntry.revenue += Number(it.line_total ?? 0);
+      pEntry.cost += Number(it.total_cost ?? 0);
+      pEntry.profit += Number(it.gross_profit ?? 0);
+      byProduct.set(pName, pEntry);
+
+      const bName = it.products?.brands?.name ?? "Other";
+      const bEntry = byBrand.get(bName) ?? { brand: bName, revenue: 0, profit: 0 };
+      bEntry.revenue += Number(it.line_total ?? 0);
+      bEntry.profit += Number(it.gross_profit ?? 0);
+      byBrand.set(bName, bEntry);
+
+      if (it.decant_size_ml) {
+        const sz = `${it.decant_size_ml}ml`;
+        const dEntry = byDecantSize.get(sz) ?? { size: sz, qty: 0, revenue: 0, profit: 0 };
+        dEntry.qty += Number(it.quantity ?? 0);
+        dEntry.revenue += Number(it.line_total ?? 0);
+        dEntry.profit += Number(it.gross_profit ?? 0);
+        byDecantSize.set(sz, dEntry);
+      }
+    }
+  }
+
+  const pools: InventoryPoolState[] = (productsRes.data ?? []).map((p) => {
+    const bal = Array.isArray(p.inventory_balances) ? p.inventory_balances[0] : p.inventory_balances;
+    return {
+      productId: p.id,
+      productName: p.name,
+      bottleSizeMl: Number(p.bottle_size_ml ?? 0),
+      sealedBottles: Number(bal?.sealed_bottles ?? 0),
+      openBottles: Number(bal?.open_bottles ?? 0),
+      openBottleMl: Number(bal?.open_bottle_ml ?? 0),
+      avgCostPerMl: Number(bal?.avg_cost_per_ml ?? 0),
+      unitQty: Number(bal?.unit_qty ?? 0),
+      avgUnitCost: Number(bal?.avg_unit_cost ?? 0),
+      batches: [],
+      preparedDecants: (p.decant_products ?? []).map((d: Record<string, unknown>) => ({
+        decantSizeMl: Number(d.decant_size_ml ?? 0),
+        availableQty: Number(d.available_qty ?? 0),
+        avgLiquidCostPerMl: Number(d.avg_liquid_cost_per_ml ?? 0),
+        avgPackagingCostPerUnit: Number(d.avg_packaging_cost_per_unit ?? 0),
+        sellingPrice: Number(d.selling_price ?? 0),
+      })),
+    };
+  });
+  const pkgItems = (pkgRes.data ?? []).map((pk) => {
+    const inv = Array.isArray(pk.packaging_inventory) ? pk.packaging_inventory[0] : pk.packaging_inventory;
+    return {
+      id: pk.id,
+      name: pk.name,
+      qtyOnHand: Number(inv?.qty_on_hand ?? 0),
+      avgUnitCost: Number(inv?.avg_unit_cost ?? pk.unit_cost ?? 0),
+    };
+  });
+  const valuation = calculateInventoryValuation(pools, pkgItems);
+
+  return NextResponse.json({
+    financialSummary: {
+      revenue,
+      cogs,
+      grossProfit,
+      totalExpenses,
+      netProfit,
+      totalPurchases,
+      supplierOutstanding: (suppliersRes.data ?? []).reduce((s, x) => s + Number(x.current_balance ?? 0), 0),
+      customerOutstanding: (customersRes.data ?? []).reduce((s, x) => s + Number(x.outstanding_balance ?? 0), 0),
+    },
+    valuation,
+    salesByProduct: Array.from(byProduct.values()).sort((a, b) => b.revenue - a.revenue),
+    salesByBrand: Array.from(byBrand.values()).sort((a, b) => b.revenue - a.revenue),
+    salesByDecantSize: Array.from(byDecantSize.values()),
+    salesByPaymentMethod: Array.from(byMethod.values()),
+    inventoryRows: pools,
+    purchases,
+    expenses,
+    suppliers: suppliersRes.data ?? [],
+    customers: customersRes.data ?? [],
+  });
+}
