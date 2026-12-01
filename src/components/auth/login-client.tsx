@@ -76,11 +76,11 @@ export default function LoginClient({
             />
           </div>
           <h2 className="animate-fade-in-up font-serif text-3xl font-semibold tracking-tight text-[#FAF6EE]">
-            Precision Volume &amp; Boutique Operations
+            Perfume Retail Management Platform
           </h2>
           <p className="animate-fade-in-up mt-3 max-w-md text-sm leading-relaxed text-[#A8A296]">
-            Unified ML-level inventory tracking, atomic bottle-to-decant transfers,
-            multi-payment POS, and real-time profitability in LKR.
+            Full-bottle and decant inventory control, automated stock conversion,
+            seamless POS transactions, and profitability tracking.
           </p>
         </div>
 
