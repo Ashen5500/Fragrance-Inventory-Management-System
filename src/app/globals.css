@@ -33,6 +33,142 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Subtle custom scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #dedad0;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c5b89d;
+}
+
+/* Luxury Micro-Animations */
+@keyframes faFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes faFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes faScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes faSlideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes faShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes faFloatSubtle {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-fade-in {
+  animation: faFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-fade-in-up {
+  animation: faFadeInUp 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-scale-in {
+  animation: faScaleIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-slide-in-left {
+  animation: faSlideInLeft 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-float-subtle {
+  animation: faFloatSubtle 5.5s ease-in-out infinite;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #efece5 25%, #f7f4ed 50%, #efece5 75%);
+  background-size: 200% 100%;
+  animation: faShimmer 1.5s ease-in-out infinite;
+}
+
+.luxury-card-hover {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease;
+}
+
+.luxury-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #dfd2b5;
+  box-shadow: 0 10px 26px -12px rgba(20, 20, 19, 0.12),
+    0 2px 6px -2px rgba(184, 146, 70, 0.14);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-fade-in-up,
+  .animate-scale-in,
+  .animate-slide-in-left,
+  .animate-float-subtle,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+  .luxury-card-hover,
+  .luxury-card-hover:hover {
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
 @media print {
   .no-print {
     display: none !important;

@@ -11,7 +11,7 @@ export function Card({
   return (
     <div
       className={cn(
-        "rounded-xl border border-[#E7E4DC] bg-white shadow-[0_1px_2px_rgba(20,20,19,0.03)]",
+        "rounded-2xl border border-[#E7E4DC] bg-white shadow-[0_1px_3px_rgba(20,20,19,0.03),0_8px_20px_-14px_rgba(20,20,19,0.06)] transition-shadow duration-200",
         className
       )}
       {...props}
@@ -26,7 +26,12 @@ export function CardHeader({
   children,
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
-    <div className={cn("flex items-center justify-between border-b border-[#F1EFE9] px-5 py-4", className)}>
+    <div
+      className={cn(
+        "flex items-center justify-between border-b border-[#F1EFE9] px-5 py-4",
+        className
+      )}
+    >
       {children}
     </div>
   );
@@ -61,11 +66,16 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   ({ className, variant = "primary", size = "md", type = "button", ...props }, ref) => {
     const variants: Record<ButtonVariant, string> = {
-      primary: "bg-[#141413] text-white hover:bg-[#2A2927] border border-transparent",
-      gold: "bg-[#B89246] text-white hover:bg-[#9F7C37] border border-transparent",
-      outline: "bg-white text-[#141413] border border-[#E7E4DC] hover:bg-[#FAF9F6]",
-      ghost: "bg-transparent text-[#5C5852] hover:bg-[#F4F1EA] hover:text-[#141413]",
-      danger: "bg-red-600 text-white hover:bg-red-700 border border-transparent",
+      primary:
+        "bg-[#141413] text-white hover:bg-[#2A2927] border border-transparent shadow-xs hover:shadow-sm",
+      gold:
+        "bg-gradient-to-b from-[#C49E52] to-[#B08A3E] text-white hover:from-[#B89246] hover:to-[#9B7732] border border-[#A58139]/40 shadow-xs hover:shadow-sm",
+      outline:
+        "bg-white text-[#141413] border border-[#E7E4DC] hover:bg-[#FAF9F6] hover:border-[#D5CFC2]",
+      ghost:
+        "bg-transparent text-[#5C5852] hover:bg-[#F4F1EA] hover:text-[#141413]",
+      danger:
+        "bg-red-600 text-white hover:bg-red-700 border border-transparent shadow-xs",
     };
     const sizes: Record<ButtonSize, string> = {
       sm: "h-8 px-3 text-xs",
@@ -78,7 +88,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         type={type}
         className={cn(
-          "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B89246] disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
+          "inline-flex items-center justify-center gap-2 rounded-xl font-medium transition-all duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B89246]/60 disabled:pointer-events-none disabled:opacity-50 cursor-pointer",
           variants[variant],
           sizes[size],
           className
@@ -97,7 +107,7 @@ export const Input = React.forwardRef<
   <input
     ref={ref}
     className={cn(
-      "h-9 w-full rounded-lg border border-[#E7E4DC] bg-white px-3 text-sm text-[#141413] placeholder:text-[#8A847B] focus:border-[#B89246] focus:outline-none focus:ring-2 focus:ring-[#B89246]/20 disabled:bg-[#F4F1EA]",
+      "h-9 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#141413] placeholder:text-[#8A847B] transition-all duration-150 focus:border-[#B89246] focus:outline-none focus:ring-2 focus:ring-[#B89246]/20 disabled:bg-[#F4F1EA]",
       className
     )}
     {...props}
@@ -112,7 +122,7 @@ export const Select = React.forwardRef<
   <select
     ref={ref}
     className={cn(
-      "h-9 w-full rounded-lg border border-[#E7E4DC] bg-white px-3 text-sm text-[#141413] focus:border-[#B89246] focus:outline-none focus:ring-2 focus:ring-[#B89246]/20 disabled:bg-[#F4F1EA]",
+      "h-9 w-full rounded-xl border border-[#E7E4DC] bg-white px-3 text-sm text-[#141413] transition-all duration-150 focus:border-[#B89246] focus:outline-none focus:ring-2 focus:ring-[#B89246]/20 disabled:bg-[#F4F1EA]",
       className
     )}
     {...props}
@@ -129,7 +139,7 @@ export const Textarea = React.forwardRef<
   <textarea
     ref={ref}
     className={cn(
-      "w-full rounded-lg border border-[#E7E4DC] bg-white p-3 text-sm text-[#141413] placeholder:text-[#8A847B] focus:border-[#B89246] focus:outline-none focus:ring-2 focus:ring-[#B89246]/20",
+      "w-full rounded-xl border border-[#E7E4DC] bg-white p-3 text-sm text-[#141413] placeholder:text-[#8A847B] transition-all duration-150 focus:border-[#B89246] focus:outline-none focus:ring-2 focus:ring-[#B89246]/20",
       className
     )}
     {...props}
@@ -156,7 +166,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+        "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium tracking-tight transition-colors",
         tones[tone],
         className
       )}
@@ -167,7 +177,7 @@ export function Badge({
 }
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn("animate-pulse rounded-md bg-[#EFECE5]", className)} />;
+  return <div className={cn("skeleton-shimmer rounded-xl", className)} />;
 }
 
 export function EmptyState({
@@ -182,8 +192,12 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-[#E7E4DC] bg-[#FAF9F6] px-6 py-12 text-center">
-      {icon && <div className="mb-3 text-[#B89246]">{icon}</div>}
+    <div className="animate-fade-in-up flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#E7E4DC] bg-[#FAF9F6] px-6 py-12 text-center">
+      {icon && (
+        <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-[#FBF6EB] text-[#B89246] ring-1 ring-[#EAD9B5]">
+          {icon}
+        </div>
+      )}
       <h4 className="text-sm font-semibold text-[#141413]">{title}</h4>
       <p className="mt-1 max-w-md text-xs text-[#6E6A63]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -206,10 +220,29 @@ export function Modal({
   children: React.ReactNode;
   maxWidth?: string;
 }) {
+  React.useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-[1px]">
-      <div className={cn("max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-[#E7E4DC] bg-white shadow-xl", maxWidth)}>
+    <div
+      className="animate-fade-in fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        className={cn(
+          "animate-scale-in max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-[#E7E4DC] bg-white shadow-2xl",
+          maxWidth
+        )}
+      >
         <div className="flex items-start justify-between border-b border-[#F1EFE9] px-6 py-4">
           <div>
             <h3 className="text-base font-semibold text-[#141413]">{title}</h3>
@@ -218,7 +251,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-2 py-1 text-sm text-[#6E6A63] hover:bg-[#F4F1EA]"
+            className="rounded-lg px-2 py-1 text-sm text-[#6E6A63] transition-colors hover:bg-[#F4F1EA] hover:text-[#141413] cursor-pointer"
           >
             ✕
           </button>

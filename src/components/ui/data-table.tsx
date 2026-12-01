@@ -90,9 +90,9 @@ export function DataTable<T extends { id?: string }>({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-[#E7E4DC] bg-white">
+      <div className="overflow-x-auto rounded-2xl border border-[#E7E4DC] bg-white shadow-[0_1px_2px_rgba(20,20,19,0.02)]">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-[#E7E4DC] bg-[#FAF9F6] text-xs font-semibold uppercase tracking-wider text-[#6E6A63]">
+          <thead className="border-b border-[#E7E4DC] bg-[#FAF9F6] text-[11px] font-semibold uppercase tracking-wider text-[#6E6A63]">
             <tr>
               {columns.map((col) => (
                 <th key={col.key} className={`px-4 py-3 ${col.className ?? ""}`}>
@@ -121,7 +121,7 @@ export function DataTable<T extends { id?: string }>({
               </tr>
             ) : (
               paginated.map((row, idx) => (
-                <tr key={row.id ?? idx} className="transition-colors hover:bg-[#FAF9F6]/70">
+                <tr key={row.id ?? idx} className="transition-colors duration-150 hover:bg-[#FBF6EB]/45">
                   {columns.map((col) => (
                     <td key={col.key} className={`px-4 py-3 text-[#141413] ${col.className ?? ""}`}>
                       {col.render(row)}

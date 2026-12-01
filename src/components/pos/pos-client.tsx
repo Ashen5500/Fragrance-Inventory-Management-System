@@ -466,7 +466,7 @@ export default function PosClient({
                   key={p.id}
                   type="button"
                   onClick={() => openProductSelector(p)}
-                  className="flex flex-col justify-between rounded-xl border border-[#E7E4DC] bg-white p-3.5 text-left transition-all hover:border-[#B89246] hover:shadow-sm cursor-pointer"
+                  className="luxury-card-hover group flex flex-col justify-between rounded-2xl border border-[#E7E4DC] bg-white p-3.5 text-left active:scale-[0.99] cursor-pointer"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -554,7 +554,7 @@ export default function PosClient({
               cart.map((c, idx) => (
                 <div
                   key={c.key}
-                  className="flex items-center justify-between gap-2 rounded-lg border border-[#F1EFE9] bg-[#FAF9F6] p-2.5 text-xs"
+                  className="animate-scale-in flex items-center justify-between gap-2 rounded-xl border border-[#EFECE5] bg-[#FAF9F6] p-2.5 text-xs transition-colors hover:border-[#EAD9B5]"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium text-[#141413]">{c.product.name}</div>

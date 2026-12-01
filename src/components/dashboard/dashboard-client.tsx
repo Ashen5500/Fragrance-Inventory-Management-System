@@ -127,13 +127,13 @@ export default function DashboardClient() {
         <div className="flex gap-2">
           <Link
             href="/pos"
-            className="rounded-lg bg-[#141413] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#2A2927]"
+            className="rounded-xl bg-[#141413] px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-all duration-150 hover:bg-[#2A2927] active:scale-[0.98]"
           >
             New POS Sale
           </Link>
           <Link
             href="/decants/production"
-            className="rounded-lg bg-[#B89246] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#9F7C37]"
+            className="rounded-xl bg-gradient-to-b from-[#C49E52] to-[#B08A3E] px-3.5 py-2 text-xs font-medium text-white shadow-xs transition-all duration-150 hover:from-[#B89246] hover:to-[#9B7732] active:scale-[0.98]"
           >
             Prepare Decants
           </Link>
@@ -141,17 +141,23 @@ export default function DashboardClient() {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {kpiCards.map((k) => {
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
+        {kpiCards.map((k, idx) => {
           const Icon = k.icon;
           return (
-            <Card key={k.label}>
+            <Card
+              key={k.label}
+              className="luxury-card-hover animate-fade-in-up"
+              style={{ animationDelay: `${idx * 40}ms` }}
+            >
               <CardContent className="p-4">
-                <div className="flex items-center justify-between text-xs text-[#6E6A63]">
-                  <span>{k.label}</span>
-                  <Icon className="h-3.5 w-3.5 text-[#B89246]" />
+                <div className="flex items-center justify-between gap-2 text-xs text-[#6E6A63]">
+                  <span className="truncate font-medium">{k.label}</span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#EAD9B5] bg-[#FBF6EB] text-[#B89246]">
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
                 </div>
-                <div className="mt-1.5 text-lg font-semibold tabular-nums text-[#141413]">
+                <div className="mt-2 text-lg font-semibold tracking-tight tabular-nums text-[#141413]">
                   {k.value}
                 </div>
               </CardContent>
