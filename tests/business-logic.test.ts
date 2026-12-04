@@ -10,6 +10,7 @@ import {
   type PackagingBomRule,
   type PackagingItemState,
 } from "@/lib/domain/inventory-engine";
+import { aggregatePaymentMethodAnalysis } from "@/lib/domain/payment-analysis";
 
 describe("Extended Retail, Landed Cost & Historical Invariance Rules", () => {
   const bom: PackagingBomRule[] = [
@@ -210,5 +211,36 @@ describe("Extended Retail, Landed Cost & Historical Invariance Rules", () => {
     expect(sale.totalPackagingCost).toBe(200);
     expect(sale.nextInventoryMap.p1!.openBottleMl).toBe(48);
     expect(sale.nextPackagingMap["pkg-15"]!.qtyOnHand).toBe(49);
+  });
+
+  it("Payment method LKR analysis aggregates inflows, outflows, fees, shares, and net LKR accurately", () => {
+    const res = aggregatePaymentMethodAnalysis({
+      methods: [
+        { id: "m-cash", name: "Cash", category: "cash" },
+        { id: "m-visa", name: "Visa Card", category: "card" },
+        { id: "m-qr", name: "LankaQR", category: "qr" },
+      ],
+      salePayments: [
+        { payment_method_id: "m-cash", amount: 15_000, fee_amount: 0 },
+        { payment_method_id: "m-visa", amount: 10_000, fee_amount: 250 },
+      ],
+      customerPayments: [{ payment_method_id: "m-qr", amount: 5_000 }],
+      supplierPayments: [{ payment_method_id: "m-cash", amount: 8_000 }],
+      expenses: [{ payment_method_id: "m-cash", amount: 2_000 }],
+    });
+
+    expect(res.summary.totalPosSalesLkr).toBe(25_000);
+    expect(res.summary.totalCreditCollectionsLkr).toBe(5_000);
+    expect(res.summary.totalInflowLkr).toBe(30_000);
+    expect(res.summary.totalOutflowLkr).toBe(10_000);
+    expect(res.summary.totalFeesLkr).toBe(250);
+    expect(res.summary.netCashflowLkr).toBe(19_750);
+
+    const cashRow = res.rows.find((r) => r.methodId === "m-cash")!;
+    expect(cashRow.inflowSharePercent).toBe(50);
+    expect(cashRow.netLkr).toBe(5_000);
+
+    const visaRow = res.rows.find((r) => r.methodId === "m-visa")!;
+    expect(visaRow.netLkr).toBe(9_750);
   });
 });

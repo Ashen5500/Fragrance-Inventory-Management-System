@@ -1,7 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { Plus, CreditCard } from "lucide-react";
+import { Plus, CreditCard, BarChart3, Calendar } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { toast } from "sonner";
 import {
   Badge,
@@ -15,10 +25,15 @@ import {
   Select,
   Skeleton,
 } from "@/components/ui/primitives";
-import { formatColomboDate, formatLKR } from "@/lib/format";
+import { formatColomboDate, formatLKR, getColomboTodayDateString } from "@/lib/format";
 import type { GatewayStatus } from "@/lib/payments/gateway";
+import type { PaymentMethodAnalysisResult } from "@/lib/domain/payment-analysis";
 
 export default function PaymentsClient({ gateways }: { gateways: GatewayStatus[] }) {
+  const todayStr = React.useMemo(() => getColomboTodayDateString(), []);
+  const [from, setFrom] = React.useState(() => `${todayStr.slice(0, 7)}-01`);
+  const [to, setTo] = React.useState(() => todayStr);
+
   const [data, setData] = React.useState<{
     supplierPayments: Array<Record<string, unknown>>;
     customerPayments: Array<Record<string, unknown>>;
@@ -32,6 +47,8 @@ export default function PaymentsClient({ gateways }: { gateways: GatewayStatus[]
     suppliers: [],
     customers: [],
   });
+  const [analysis, setAnalysis] = React.useState<PaymentMethodAnalysisResult | null>(null);
+  const [analysisLoading, setAnalysisLoading] = React.useState(true);
   const [loading, setLoading] = React.useState(true);
   const [supModal, setSupModal] = React.useState(false);
   const [custModal, setCustModal] = React.useState(false);
@@ -72,9 +89,48 @@ export default function PaymentsClient({ gateways }: { gateways: GatewayStatus[]
     }
   }, []);
 
+  const loadAnalysis = React.useCallback(async () => {
+    setAnalysisLoading(true);
+    try {
+      const res = await fetch(
+        `/api/payments/analysis?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? "Failed to analyze payment methods");
+      setAnalysis({ summary: json.summary, rows: json.rows ?? [] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to load analysis");
+    } finally {
+      setAnalysisLoading(false);
+    }
+  }, [from, to]);
+
   React.useEffect(() => {
     load();
   }, [load]);
+
+  React.useEffect(() => {
+    loadAnalysis();
+  }, [loadAnalysis]);
+
+  const applyPreset = (preset: "today" | "7d" | "month" | "all") => {
+    const today = getColomboTodayDateString();
+    if (preset === "today") {
+      setFrom(today);
+      setTo(today);
+    } else if (preset === "7d") {
+      const d = new Date(`${today}T12:00:00+05:30`);
+      d.setDate(d.getDate() - 6);
+      setFrom(d.toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" }));
+      setTo(today);
+    } else if (preset === "month") {
+      setFrom(`${today.slice(0, 7)}-01`);
+      setTo(today);
+    } else {
+      setFrom("2020-01-01");
+      setTo(today);
+    }
+  };
 
   const submitSupplierPayment = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -88,7 +144,7 @@ export default function PaymentsClient({ gateways }: { gateways: GatewayStatus[]
       if (!res.ok) throw new Error(json.error ?? "Failed");
       toast.success("Supplier payment recorded");
       setSupModal(false);
-      await load();
+      await Promise.all([load(), loadAnalysis()]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     }
@@ -106,21 +162,25 @@ export default function PaymentsClient({ gateways }: { gateways: GatewayStatus[]
       if (!res.ok) throw new Error(json.error ?? "Failed");
       toast.success("Customer payment recorded");
       setCustModal(false);
-      await load();
+      await Promise.all([load(), loadAnalysis()]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     }
   };
 
+  const activeRows = (analysis?.rows ?? []).filter(
+    (r) => r.totalInflowLkr > 0 || r.totalOutflowLkr > 0 || r.feesLkr > 0
+  );
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="font-serif text-2xl font-semibold text-[#141413]">
-            Payments & Gateways
+            Payments &amp; LKR Channel Analysis
           </h1>
           <p className="text-xs text-[#6E6A63]">
-            Reconcile supplier payables, customer credit settlements, and payment gateway status.
+            Analyze LKR inflows and outflows across Cash, Cards, LankaQR, Bank Transfers, and BNPL between any dates.
           </p>
         </div>
         <div className="flex gap-2">
@@ -133,13 +193,148 @@ export default function PaymentsClient({ gateways }: { gateways: GatewayStatus[]
         </div>
       </div>
 
+      {/* LKR Payment Method Analysis Section */}
+      <Card>
+        <CardHeader className="flex flex-wrap items-center justify-between gap-3">
+          <CardTitle className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-[#B89246]" />
+            LKR Analysis by Payment Method
+          </CardTitle>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 text-xs text-[#6E6A63]">
+              <Calendar className="h-3.5 w-3.5 text-[#B89246]" />
+              <span>Between</span>
+              <Input
+                type="date"
+                className="h-8 w-36 text-xs"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+              <span>and</span>
+              <Input
+                type="date"
+                className="h-8 w-36 text-xs"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </div>
+            <div className="flex gap-1">
+              <Button size="sm" variant="outline" onClick={() => applyPreset("today")}>Today</Button>
+              <Button size="sm" variant="outline" onClick={() => applyPreset("7d")}>7D</Button>
+              <Button size="sm" variant="outline" onClick={() => applyPreset("month")}>Month</Button>
+              <Button size="sm" variant="outline" onClick={() => applyPreset("all")}>All</Button>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="space-y-5">
+          {analysisLoading ? (
+            <Skeleton className="h-64 w-full" />
+          ) : analysis ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3.5">
+                  <div className="text-xs text-[#6E6A63]">POS Sales Collected</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-[#141413]">
+                    {formatLKR(analysis.summary.totalPosSalesLkr)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3.5">
+                  <div className="text-xs text-[#6E6A63]">Credit Settlements In</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">
+                    {formatLKR(analysis.summary.totalCreditCollectionsLkr)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#E7E4DC] bg-[#FAF9F6] p-3.5">
+                  <div className="text-xs text-[#6E6A63]">Outflows (Suppliers + Expenses)</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-amber-700">
+                    {formatLKR(analysis.summary.totalOutflowLkr)}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-[#EAD9B5] bg-[#FBF6EB] p-3.5">
+                  <div className="text-xs font-medium text-[#8F6D2B]">Net LKR Cashflow</div>
+                  <div className="mt-1 text-lg font-semibold tabular-nums text-[#141413]">
+                    {formatLKR(analysis.summary.netCashflowLkr)}
+                  </div>
+                </div>
+              </div>
+
+              {activeRows.length > 0 && (
+                <div className="h-64 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={activeRows}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#EFECE5" />
+                      <XAxis dataKey="methodName" tick={{ fontSize: 11 }} />
+                      <YAxis tick={{ fontSize: 11 }} />
+                      <Tooltip />
+                      <Legend />
+                      <Bar dataKey="totalInflowLkr" name="Inflow (LKR)" fill="#B89246" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="totalOutflowLkr" name="Outflow (LKR)" fill="#141413" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-[#E7E4DC] text-xs uppercase text-[#6E6A63]">
+                    <tr>
+                      <th className="py-2 pr-4">Payment Method</th>
+                      <th className="py-2 pr-4">POS Sales (LKR)</th>
+                      <th className="py-2 pr-4">Credit In (LKR)</th>
+                      <th className="py-2 pr-4">Total Inflow</th>
+                      <th className="py-2 pr-4">Share</th>
+                      <th className="py-2 pr-4">Suppliers Paid</th>
+                      <th className="py-2 pr-4">Expenses Paid</th>
+                      <th className="py-2">Net LKR</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1EFE9]">
+                    {analysis.rows.map((r) => (
+                      <tr key={r.methodId} className="hover:bg-[#FAF9F6]">
+                        <td className="py-2.5 pr-4">
+                          <div className="font-medium text-[#141413]">{r.methodName}</div>
+                          <div className="text-[11px] uppercase text-[#8A847B]">{r.category}</div>
+                        </td>
+                        <td className="py-2.5 pr-4 tabular-nums">
+                          <div>{formatLKR(r.posSalesLkr)}</div>
+                          <div className="text-[11px] text-[#6E6A63]">{r.posTxCount} txns</div>
+                        </td>
+                        <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.creditCollectionsLkr)}</td>
+                        <td className="py-2.5 pr-4 font-medium tabular-nums text-emerald-700">
+                          {formatLKR(r.totalInflowLkr)}
+                        </td>
+                        <td className="py-2.5 pr-4 tabular-nums">
+                          <Badge tone={r.inflowSharePercent > 0 ? "gold" : "neutral"}>
+                            {r.inflowSharePercent}%
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.supplierPaidLkr)}</td>
+                        <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.expensesPaidLkr)}</td>
+                        <td
+                          className={`py-2.5 font-semibold tabular-nums ${
+                            r.netLkr >= 0 ? "text-[#141413]" : "text-red-600"
+                          }`}
+                        >
+                          {formatLKR(r.netLkr)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : null}
+        </CardContent>
+      </Card>
+
       {/* Honest Gateway Integration Status */}
       <div className="grid gap-4 sm:grid-cols-3">
         {gateways.map((gw) => (
           <Card key={gw.provider}>
-            <CardContent className="p-4 space-y-2">
+            <CardContent className="space-y-2 p-4">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-sm flex items-center gap-1.5">
+                <span className="flex items-center gap-1.5 text-sm font-semibold">
                   <CreditCard className="h-4 w-4 text-[#B89246]" />
                   {gw.displayName}
                 </span>

@@ -6,17 +6,17 @@ import * as XLSX from "xlsx";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import { toast } from "sonner";
-import { Button, Card, CardContent, CardHeader, CardTitle, Input, Skeleton } from "@/components/ui/primitives";
-import { formatLKR, formatML, profitMarginPercent } from "@/lib/format";
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle, Input, Skeleton } from "@/components/ui/primitives";
+import { formatLKR, formatML, getColomboTodayDateString, profitMarginPercent } from "@/lib/format";
+import type { PaymentMethodAnalysisResult } from "@/lib/domain/payment-analysis";
 
-type ReportTab = "financial" | "sales" | "profit" | "inventory" | "purchases";
+type ReportTab = "financial" | "payments" | "sales" | "profit" | "inventory" | "purchases";
 
 export default function ReportsClient() {
+  const todayStr = React.useMemo(() => getColomboTodayDateString(), []);
   const [tab, setTab] = React.useState<ReportTab>("financial");
-  const [from, setFrom] = React.useState(
-    new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10)
-  );
-  const [to, setTo] = React.useState(new Date().toISOString().slice(0, 10));
+  const [from, setFrom] = React.useState(() => `${todayStr.slice(0, 7)}-01`);
+  const [to, setTo] = React.useState(() => todayStr);
   const [data, setData] = React.useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = React.useState(true);
 
@@ -40,6 +40,37 @@ export default function ReportsClient() {
 
   const getExportTable = (): { title: string; headers: string[]; rows: (string | number)[][] } => {
     if (!data) return { title: "Report", headers: [], rows: [] };
+    if (tab === "payments") {
+      const pm = data.paymentMethodAnalysis as PaymentMethodAnalysisResult | undefined;
+      const list = pm?.rows ?? [];
+      return {
+        title: "Payment Method LKR Analysis",
+        headers: [
+          "Payment Method",
+          "Category",
+          "POS Sales (LKR)",
+          "POS Txns",
+          "Credit In (LKR)",
+          "Total Inflow (LKR)",
+          "Share %",
+          "Suppliers Paid (LKR)",
+          "Expenses Paid (LKR)",
+          "Net LKR",
+        ],
+        rows: list.map((r) => [
+          r.methodName,
+          r.category,
+          r.posSalesLkr,
+          r.posTxCount,
+          r.creditCollectionsLkr,
+          r.totalInflowLkr,
+          r.inflowSharePercent,
+          r.supplierPaidLkr,
+          r.expensesPaidLkr,
+          r.netLkr,
+        ]),
+      };
+    }
     if (tab === "sales" || tab === "profit") {
       const list = (data.salesByProduct as Array<Record<string, unknown>>) ?? [];
       return {
@@ -166,6 +197,7 @@ export default function ReportsClient() {
         {(
           [
             ["financial", "Financial P&L"],
+            ["payments", "Payment Methods (LKR)"],
             ["sales", "Sales Reports"],
             ["profit", "Profit & Margin"],
             ["inventory", "Inventory & Valuation"],
@@ -201,6 +233,54 @@ export default function ReportsClient() {
                 <div className="rounded-xl border border-[#E7E4DC] p-4"><div className="text-xs text-[#6E6A63]">Customer Receivables</div><div className="mt-1 text-xl font-semibold tabular-nums">{formatLKR(fin.customerOutstanding)}</div></div>
               </div>
             )}
+
+            {tab === "payments" && (() => {
+              const pm = data?.paymentMethodAnalysis as PaymentMethodAnalysisResult | undefined;
+              const rows = pm?.rows ?? [];
+              const summary = pm?.summary;
+              return (
+                <div className="space-y-5">
+                  {summary && (
+                    <div className="grid gap-3 sm:grid-cols-4">
+                      <div className="rounded-xl border border-[#E7E4DC] p-3.5"><div className="text-xs text-[#6E6A63]">POS Sales Inflow</div><div className="mt-1 text-lg font-semibold tabular-nums">{formatLKR(summary.totalPosSalesLkr)}</div></div>
+                      <div className="rounded-xl border border-[#E7E4DC] p-3.5"><div className="text-xs text-[#6E6A63]">Credit Settlements</div><div className="mt-1 text-lg font-semibold tabular-nums text-emerald-700">{formatLKR(summary.totalCreditCollectionsLkr)}</div></div>
+                      <div className="rounded-xl border border-[#E7E4DC] p-3.5"><div className="text-xs text-[#6E6A63]">Total Outflows</div><div className="mt-1 text-lg font-semibold tabular-nums text-amber-700">{formatLKR(summary.totalOutflowLkr)}</div></div>
+                      <div className="rounded-xl border border-[#EAD9B5] bg-[#FBF6EB] p-3.5"><div className="text-xs font-medium text-[#8F6D2B]">Net LKR Position</div><div className="mt-1 text-lg font-semibold tabular-nums">{formatLKR(summary.netCashflowLkr)}</div></div>
+                    </div>
+                  )}
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-[#E7E4DC] text-xs uppercase text-[#6E6A63]">
+                        <tr>
+                          <th className="py-2 pr-4">Payment Method</th>
+                          <th className="py-2 pr-4">POS Sales (LKR)</th>
+                          <th className="py-2 pr-4">Credit In (LKR)</th>
+                          <th className="py-2 pr-4">Total Inflow</th>
+                          <th className="py-2 pr-4">Share</th>
+                          <th className="py-2 pr-4">Suppliers Paid</th>
+                          <th className="py-2 pr-4">Expenses Paid</th>
+                          <th className="py-2">Net LKR</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F1EFE9]">
+                        {rows.map((r) => (
+                          <tr key={r.methodId}>
+                            <td className="py-2.5 pr-4 font-medium">{r.methodName}</td>
+                            <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.posSalesLkr)} ({r.posTxCount})</td>
+                            <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.creditCollectionsLkr)}</td>
+                            <td className="py-2.5 pr-4 tabular-nums font-medium text-emerald-700">{formatLKR(r.totalInflowLkr)}</td>
+                            <td className="py-2.5 pr-4"><Badge tone={r.inflowSharePercent > 0 ? "gold" : "neutral"}>{r.inflowSharePercent}%</Badge></td>
+                            <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.supplierPaidLkr)}</td>
+                            <td className="py-2.5 pr-4 tabular-nums">{formatLKR(r.expensesPaidLkr)}</td>
+                            <td className="py-2.5 tabular-nums font-semibold">{formatLKR(r.netLkr)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })()}
 
             {(tab === "sales" || tab === "profit") && (
               <div className="space-y-6">
