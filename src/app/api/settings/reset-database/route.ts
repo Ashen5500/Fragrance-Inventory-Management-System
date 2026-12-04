@@ -7,7 +7,6 @@ import { getSupabaseEnv } from "@/lib/supabase/env";
 
 const resetSchema = z.object({
   password: z.string().min(1, "Password is required"),
-  confirmationText: z.literal("RESET DATABASE"),
   scope: z.enum(["transactions_and_inventory", "full_factory_reset"]),
 });
 
@@ -130,8 +129,7 @@ export async function POST(req: NextRequest) {
   if (!parsed.success) {
     return NextResponse.json(
       {
-        error:
-          "Please enter your password, select a reset scope, and type RESET DATABASE exactly to confirm.",
+        error: "Please select a reset scope and enter your Admin password.",
       },
       { status: 400 }
     );

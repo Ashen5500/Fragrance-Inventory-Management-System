@@ -36,7 +36,6 @@ export default function SettingsClient({
   const [resetScope, setResetScope] = React.useState<
     "transactions_and_inventory" | "full_factory_reset"
   >("transactions_and_inventory");
-  const [resetConfirmText, setResetConfirmText] = React.useState("");
   const [resetPassword, setResetPassword] = React.useState("");
   const [resetting, setResetting] = React.useState(false);
 
@@ -256,7 +255,6 @@ export default function SettingsClient({
             <Button
               variant="danger"
               onClick={() => {
-                setResetConfirmText("");
                 setResetPassword("");
                 setResetModalOpen(true);
               }}
@@ -277,8 +275,8 @@ export default function SettingsClient({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
-            if (resetConfirmText.trim() !== "RESET DATABASE") {
-              toast.error('Type "RESET DATABASE" exactly to confirm.');
+            if (!resetPassword) {
+              toast.error("Please enter your Admin password to confirm.");
               return;
             }
             setResetting(true);
@@ -288,7 +286,6 @@ export default function SettingsClient({
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                   password: resetPassword,
-                  confirmationText: resetConfirmText.trim(),
                   scope: resetScope,
                 }),
               });
@@ -297,7 +294,6 @@ export default function SettingsClient({
               toast.success(json.message ?? "Database reset completed");
               setResetModalOpen(false);
               setResetPassword("");
-              setResetConfirmText("");
               await load();
             } catch (err) {
               toast.error(err instanceof Error ? err.message : "Database reset failed");
@@ -334,23 +330,12 @@ export default function SettingsClient({
 
           <div>
             <label className="mb-1.5 block text-xs font-medium text-[#5C5852]">
-              Type <code className="rounded bg-[#F4F1EA] px-1.5 py-0.5 font-semibold text-red-700">RESET DATABASE</code> to confirm
-            </label>
-            <Input
-              required
-              value={resetConfirmText}
-              onChange={(e) => setResetConfirmText(e.target.value)}
-              placeholder="RESET DATABASE"
-            />
-          </div>
-
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#5C5852]">
               Confirm Admin Password *
             </label>
             <Input
               required
               type="password"
+              autoComplete="current-password"
               value={resetPassword}
               onChange={(e) => setResetPassword(e.target.value)}
               placeholder="Enter your login password"
@@ -368,7 +353,7 @@ export default function SettingsClient({
             <Button
               type="submit"
               variant="danger"
-              disabled={resetting || resetConfirmText.trim() !== "RESET DATABASE" || !resetPassword}
+              disabled={resetting}
             >
               <Lock className="h-3.5 w-3.5" />
               {resetting ? "Resetting Database..." : "Confirm & Reset Database"}
