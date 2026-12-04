@@ -16,7 +16,7 @@ import {
   Select,
   Textarea,
 } from "@/components/ui/primitives";
-import { formatLKR, formatML } from "@/lib/format";
+import { formatLKR, formatML, getColomboTodayDateString } from "@/lib/format";
 
 interface LineItem {
   key: string;
@@ -48,7 +48,7 @@ export default function PurchaseCreateClient() {
   const [mode, setMode] = React.useState<"receive_now" | "purchase_order">("receive_now");
   const [supplierId, setSupplierId] = React.useState("");
   const [invoiceNumber, setInvoiceNumber] = React.useState("");
-  const [purchaseDate, setPurchaseDate] = React.useState(new Date().toISOString().slice(0, 10));
+  const [purchaseDate, setPurchaseDate] = React.useState(() => getColomboTodayDateString());
   const [allocationMethod, setAllocationMethod] = React.useState<"by_value" | "by_volume">("by_value");
   const [discountAmount, setDiscountAmount] = React.useState("0");
   const [shippingCost, setShippingCost] = React.useState("0");
@@ -396,8 +396,30 @@ export default function PurchaseCreateClient() {
                   <Input value={invoiceNumber} onChange={(e) => setInvoiceNumber(e.target.value)} placeholder="INV-8821" />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-[#5C5852]">Date</label>
-                  <Input type="date" value={purchaseDate} onChange={(e) => setPurchaseDate(e.target.value)} />
+                  <div className="mb-1 flex items-center justify-between">
+                    <label className="block text-xs font-medium text-[#5C5852]">
+                      Stock / Purchase Date
+                      {purchaseDate !== getColomboTodayDateString() && (
+                        <span className="ml-1 rounded bg-amber-100 px-1 py-0.5 text-[10px] font-semibold text-amber-800">
+                          Historical
+                        </span>
+                      )}
+                    </label>
+                    {purchaseDate !== getColomboTodayDateString() && (
+                      <button
+                        type="button"
+                        onClick={() => setPurchaseDate(getColomboTodayDateString())}
+                        className="text-[10px] font-medium text-[#9F7C37] hover:underline cursor-pointer"
+                      >
+                        Today
+                      </button>
+                    )}
+                  </div>
+                  <Input
+                    type="date"
+                    value={purchaseDate}
+                    onChange={(e) => setPurchaseDate(e.target.value || getColomboTodayDateString())}
+                  />
                 </div>
               </div>
 

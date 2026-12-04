@@ -4,6 +4,7 @@ import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { allocatePurchaseCosts } from "@/lib/domain/inventory-engine";
 import { optionalText, optionalUuid } from "@/lib/validation";
+import { getColomboTodayDateString } from "@/lib/format";
 
 const purchaseSchema = z.object({
   mode: z.enum(["receive_now", "purchase_order"]).default("receive_now"),
@@ -185,6 +186,17 @@ export async function POST(req: NextRequest) {
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+
+  // Align movement timestamps if a historical date was selected and 0006_historical_dates_rpc.sql isn't applied yet
+  const todayColombo = getColomboTodayDateString();
+  if (input.purchase_date && input.purchase_date !== todayColombo && data?.purchase_id) {
+    const historicalIso = `${input.purchase_date}T12:00:00+05:30`;
+    await db
+      .from("inventory_movements")
+      .update({ created_at: historicalIso })
+      .eq("reference_id", data.purchase_id)
+      .eq("reference_type", "purchase");
+  }
 
   // If linked to a PO, update PO received status
   if (input.purchase_order_id) {

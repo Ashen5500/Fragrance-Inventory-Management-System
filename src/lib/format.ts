@@ -44,3 +44,7 @@ export function profitMarginPercent(revenue: number, cost: number): number {
   if (revenue <= 0) return 0;
   return Math.round(((revenue - cost) / revenue) * 10000) / 100;
 }
+
+export function getColomboTodayDateString(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Colombo" });
+}

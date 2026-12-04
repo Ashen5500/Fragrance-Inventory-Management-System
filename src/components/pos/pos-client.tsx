@@ -29,7 +29,7 @@ import {
   Select,
   Skeleton,
 } from "@/components/ui/primitives";
-import { formatLKR, formatML } from "@/lib/format";
+import { formatLKR, formatML, getColomboTodayDateString } from "@/lib/format";
 import { hasPermission } from "@/lib/domain/rbac";
 import type {
   BusinessSettings,
@@ -105,6 +105,7 @@ export default function PosClient({
   const [catFilter, setCatFilter] = React.useState("all");
   const [cart, setCart] = React.useState<CartItem[]>([]);
   const [customerId, setCustomerId] = React.useState("");
+  const [saleDate, setSaleDate] = React.useState(() => getColomboTodayDateString());
   const [cartDiscount, setCartDiscount] = React.useState("0");
   const [notes, setNotes] = React.useState("");
   const [payments, setPayments] = React.useState<PaymentLine[]>([]);
@@ -295,6 +296,7 @@ export default function PosClient({
         body: JSON.stringify({
           customer_id: customerId || null,
           status,
+          sale_date: saleDate,
           discount_amount: disc,
           notes: notes || null,
           items: cart.map((c) => ({
@@ -337,6 +339,7 @@ export default function PosClient({
       setCart([]);
       setCartDiscount("0");
       setNotes("");
+      setSaleDate(getColomboTodayDateString());
       await loadPos();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "POS error");
@@ -703,6 +706,34 @@ export default function PosClient({
                 </button>
               </div>
             ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] font-medium text-[#5C5852]">
+                Sale Date
+                {saleDate !== getColomboTodayDateString() && (
+                  <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    Historical
+                  </span>
+                )}
+              </label>
+              {saleDate !== getColomboTodayDateString() && (
+                <button
+                  type="button"
+                  onClick={() => setSaleDate(getColomboTodayDateString())}
+                  className="text-[11px] font-medium text-[#9F7C37] hover:underline cursor-pointer"
+                >
+                  Reset to Today
+                </button>
+              )}
+            </div>
+            <Input
+              type="date"
+              className="h-8 text-xs"
+              value={saleDate}
+              onChange={(e) => setSaleDate(e.target.value || getColomboTodayDateString())}
+            />
           </div>
 
           <Input

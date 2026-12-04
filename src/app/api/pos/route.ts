@@ -4,10 +4,15 @@ import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { hasPermission } from "@/lib/domain/rbac";
 import { optionalText, optionalUuid } from "@/lib/validation";
+import { getColomboTodayDateString } from "@/lib/format";
 
 const posSaleSchema = z.object({
   customer_id: optionalUuid,
   status: z.enum(["completed", "held"]).default("completed"),
+  sale_date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Sale date must be YYYY-MM-DD")
+    .optional(),
   discount_amount: z.coerce.number().min(0).default(0),
   notes: optionalText,
   items: z
@@ -123,6 +128,20 @@ export async function POST(req: NextRequest) {
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 400 });
+  }
+
+  // Fallback timestamp alignment if 0006_historical_dates_rpc.sql has not been applied yet
+  const todayColombo = getColomboTodayDateString();
+  if (input.sale_date && input.sale_date !== todayColombo && data?.sale_id) {
+    const historicalIso = `${input.sale_date}T12:00:00+05:30`;
+    await db
+      .from("sales")
+      .update({ sale_date: historicalIso })
+      .eq("id", data.sale_id);
+    await db
+      .from("sale_payments")
+      .update({ paid_at: historicalIso })
+      .eq("sale_id", data.sale_id);
   }
 
   return NextResponse.json({ sale: data }, { status: 201 });
