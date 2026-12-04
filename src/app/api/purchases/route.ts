@@ -42,21 +42,24 @@ export async function GET() {
   if (!auth.ok) return auth.response;
   const db = createAdminSupabaseClient() ?? auth.supabase;
 
-  const [purchasesRes, poRes, suppliersRes, productsRes, methodsRes] = await Promise.all([
-    db
-      .from("purchases")
-      .select("*, suppliers(name, code), purchase_items(*, products(name, sku))")
-      .order("created_at", { ascending: false })
-      .limit(100),
-    db
-      .from("purchase_orders")
-      .select("*, suppliers(name, code), purchase_order_items(*, products(name, sku))")
-      .order("created_at", { ascending: false })
-      .limit(50),
-    db.from("suppliers").select("id, name, code, current_balance").eq("is_active", true).order("name"),
-    db.from("products").select("id, name, sku, bottle_size_ml, product_type, purchase_cost").eq("status", "active").order("name"),
-    db.from("payment_methods").select("*").eq("is_active", true).order("sort_order"),
-  ]);
+  const [purchasesRes, poRes, suppliersRes, productsRes, methodsRes, brandsRes, categoriesRes] =
+    await Promise.all([
+      db
+        .from("purchases")
+        .select("*, suppliers(name, code), purchase_items(*, products(name, sku))")
+        .order("created_at", { ascending: false })
+        .limit(100),
+      db
+        .from("purchase_orders")
+        .select("*, suppliers(name, code), purchase_order_items(*, products(name, sku))")
+        .order("created_at", { ascending: false })
+        .limit(50),
+      db.from("suppliers").select("id, name, code, current_balance").eq("is_active", true).order("name"),
+      db.from("products").select("id, name, sku, bottle_size_ml, product_type, purchase_cost").eq("status", "active").order("name"),
+      db.from("payment_methods").select("*").eq("is_active", true).order("sort_order"),
+      db.from("brands").select("id, name").eq("is_active", true).order("name"),
+      db.from("categories").select("id, name").eq("is_active", true).order("name"),
+    ]);
 
   return NextResponse.json({
     purchases: purchasesRes.data ?? [],
@@ -64,6 +67,8 @@ export async function GET() {
     suppliers: suppliersRes.data ?? [],
     products: productsRes.data ?? [],
     paymentMethods: methodsRes.data ?? [],
+    brands: brandsRes.data ?? [],
+    categories: categoriesRes.data ?? [],
   });
 }
 
