@@ -3,12 +3,13 @@ import { z } from "zod";
 import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { hasPermission } from "@/lib/domain/rbac";
+import { optionalText, optionalUuid } from "@/lib/validation";
 
 const posSaleSchema = z.object({
-  customer_id: z.string().uuid().nullable().optional(),
+  customer_id: optionalUuid,
   status: z.enum(["completed", "held"]).default("completed"),
   discount_amount: z.coerce.number().min(0).default(0),
-  notes: z.string().optional().nullable(),
+  notes: optionalText,
   items: z
     .array(
       z.object({

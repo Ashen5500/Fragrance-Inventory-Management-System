@@ -96,6 +96,13 @@ export default function ProductForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...form,
+          barcode: form.barcode.trim() || null,
+          brand_id: form.brand_id || null,
+          category_id: form.category_id || null,
+          default_supplier_id: form.default_supplier_id || null,
+          fragrance_variant: form.fragrance_variant.trim() || null,
+          description: form.description.trim() || null,
+          image_url: form.image_url.trim() || null,
           bottle_size_ml: Number(form.bottle_size_ml),
           purchase_cost: Number(form.purchase_cost),
           selling_price: Number(form.selling_price),

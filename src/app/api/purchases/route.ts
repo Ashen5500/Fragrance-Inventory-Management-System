@@ -3,14 +3,15 @@ import { z } from "zod";
 import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { allocatePurchaseCosts } from "@/lib/domain/inventory-engine";
+import { optionalText, optionalUuid } from "@/lib/validation";
 
 const purchaseSchema = z.object({
   mode: z.enum(["receive_now", "purchase_order"]).default("receive_now"),
   supplier_id: z.string().uuid(),
-  purchase_order_id: z.string().uuid().optional().nullable(),
-  invoice_number: z.string().optional().nullable(),
+  purchase_order_id: optionalUuid,
+  invoice_number: optionalText,
   purchase_date: z.string().optional(),
-  expected_date: z.string().optional().nullable(),
+  expected_date: optionalText,
   discount_amount: z.coerce.number().min(0).default(0),
   shipping_cost: z.coerce.number().min(0).default(0),
   customs_cost: z.coerce.number().min(0).default(0),
@@ -19,8 +20,8 @@ const purchaseSchema = z.object({
   other_charges: z.coerce.number().min(0).default(0),
   cost_allocation_method: z.enum(["by_value", "by_volume"]).default("by_value"),
   paid_amount: z.coerce.number().min(0).default(0),
-  payment_method_id: z.string().uuid().optional().nullable(),
-  notes: z.string().optional().nullable(),
+  payment_method_id: optionalUuid,
+  notes: optionalText,
   items: z
     .array(
       z.object({

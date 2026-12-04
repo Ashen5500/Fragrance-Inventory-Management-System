@@ -2,15 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { formatZodError, optionalText, optionalUuid } from "@/lib/validation";
 
 const updateSchema = z.object({
-  sku: z.string().min(2).optional(),
-  barcode: z.string().nullable().optional(),
-  name: z.string().min(2).optional(),
-  brand_id: z.string().uuid().nullable().optional(),
-  fragrance_name: z.string().min(1).optional(),
-  fragrance_variant: z.string().nullable().optional(),
-  category_id: z.string().uuid().nullable().optional(),
+  sku: z.string().trim().min(2).optional(),
+  barcode: optionalText,
+  name: z.string().trim().min(2).optional(),
+  brand_id: optionalUuid,
+  fragrance_name: z.string().trim().min(1).optional(),
+  fragrance_variant: optionalText,
+  category_id: optionalUuid,
   product_type: z
     .enum([
       "volume_based",
@@ -22,9 +23,9 @@ const updateSchema = z.object({
     ])
     .optional(),
   is_decantable: z.boolean().optional(),
-  description: z.string().nullable().optional(),
-  image_url: z.string().nullable().optional(),
-  default_supplier_id: z.string().uuid().nullable().optional(),
+  description: optionalText,
+  image_url: optionalText,
+  default_supplier_id: optionalUuid,
   bottle_size_ml: z.coerce.number().min(0).optional(),
   unit_of_measure: z.enum(["ml", "bottle", "piece", "set"]).optional(),
   purchase_cost: z.coerce.number().min(0).optional(),
@@ -83,7 +84,7 @@ export async function PATCH(
   const parsed = updateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation error", issues: parsed.error.flatten() },
+      { error: formatZodError(parsed.error), issues: parsed.error.flatten() },
       { status: 400 }
     );
   }

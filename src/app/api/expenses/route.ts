@@ -2,16 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
+import { optionalText, optionalUuid } from "@/lib/validation";
 
 const expenseSchema = z.object({
   expense_date: z.string().optional(),
   category_id: z.string().uuid(),
   description: z.string().min(2),
   amount: z.coerce.number().positive(),
-  payment_method_id: z.string().uuid().optional().nullable(),
-  supplier_id: z.string().uuid().optional().nullable(),
-  reference_number: z.string().optional().nullable(),
-  notes: z.string().optional().nullable(),
+  payment_method_id: optionalUuid,
+  supplier_id: optionalUuid,
+  reference_number: optionalText,
+  notes: optionalText,
 });
 
 export async function GET() {

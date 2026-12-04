@@ -3,13 +3,14 @@ import { z } from "zod";
 import { requireStaffApi } from "@/lib/auth";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
 import { canReturnToSellableStock } from "@/lib/domain/inventory-engine";
+import { optionalText, optionalUuid } from "@/lib/validation";
 
 const returnSchema = z.object({
   sale_id: z.string().uuid(),
   disposition: z.enum(["refund", "exchange", "store_credit"]),
-  payment_method_id: z.string().uuid().optional().nullable(),
+  payment_method_id: optionalUuid,
   reason: z.string().min(2),
-  notes: z.string().optional().nullable(),
+  notes: optionalText,
   items: z
     .array(
       z.object({
