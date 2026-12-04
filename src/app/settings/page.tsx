@@ -5,7 +5,7 @@ export default async function SettingsPage() {
   const ctx = await getPageContext("/settings");
   return (
     <AppShell user={ctx.user} businessName={ctx.businessName}>
-      <SettingsClient />
+      <SettingsClient userRole={ctx.user?.role_code ?? "manager"} />
     </AppShell>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Save, Plus } from "lucide-react";
+import { Save, Plus, AlertTriangle, RotateCcw, Lock } from "lucide-react";
 import { toast } from "sonner";
 import {
   Badge,
@@ -11,13 +11,18 @@ import {
   CardHeader,
   CardTitle,
   Input,
+  Modal,
   Select,
   Skeleton,
 } from "@/components/ui/primitives";
-import type { BusinessSettings, PaymentMethod } from "@/types/database";
+import type { BusinessSettings, PaymentMethod, UserRoleCode } from "@/types/database";
 import type { GatewayStatus } from "@/lib/payments/gateway";
 
-export default function SettingsClient() {
+export default function SettingsClient({
+  userRole = "manager",
+}: {
+  userRole?: UserRoleCode;
+}) {
   const [settings, setSettings] = React.useState<BusinessSettings | null>(null);
   const [methods, setMethods] = React.useState<PaymentMethod[]>([]);
   const [gateways, setGateways] = React.useState<GatewayStatus[]>([]);
@@ -25,6 +30,17 @@ export default function SettingsClient() {
   const [saving, setSaving] = React.useState(false);
   const [newMethodName, setNewMethodName] = React.useState("");
   const [newMethodCat, setNewMethodCat] = React.useState("other");
+
+  // Admin Database Reset state
+  const [resetModalOpen, setResetModalOpen] = React.useState(false);
+  const [resetScope, setResetScope] = React.useState<
+    "transactions_and_inventory" | "full_factory_reset"
+  >("transactions_and_inventory");
+  const [resetConfirmText, setResetConfirmText] = React.useState("");
+  const [resetPassword, setResetPassword] = React.useState("");
+  const [resetting, setResetting] = React.useState(false);
+
+  const isAdmin = userRole === "admin";
 
   const load = React.useCallback(async () => {
     setLoading(true);
@@ -219,6 +235,147 @@ export default function SettingsClient() {
           </div>
         </CardContent>
       </Card>
+
+      {isAdmin && (
+        <Card className="border-red-200 bg-red-50/35">
+          <CardHeader className="border-red-100">
+            <CardTitle className="flex items-center gap-2 text-red-800">
+              <AlertTriangle className="h-4 w-4 text-red-600" />
+              Danger Zone — Database Reset
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4">
+            <div className="max-w-2xl space-y-1 text-xs text-[#5C5852]">
+              <p className="font-semibold text-[#141413]">
+                Reset operational data, inventory balances, sales, purchases, decant runs, and expenses
+              </p>
+              <p>
+                Useful for clearing demo/test transactions before going live. Requires Admin password verification and explicit confirmation. Staff accounts, roles, and settings are always preserved.
+              </p>
+            </div>
+            <Button
+              variant="danger"
+              onClick={() => {
+                setResetConfirmText("");
+                setResetPassword("");
+                setResetModalOpen(true);
+              }}
+            >
+              <RotateCcw className="h-4 w-4" /> Reset Database
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      <Modal
+        open={resetModalOpen}
+        onClose={() => !resetting && setResetModalOpen(false)}
+        title="Confirm Database Reset"
+        subtitle="This action permanently deletes operational records and cannot be undone."
+        maxWidth="max-w-lg"
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (resetConfirmText.trim() !== "RESET DATABASE") {
+              toast.error('Type "RESET DATABASE" exactly to confirm.');
+              return;
+            }
+            setResetting(true);
+            try {
+              const res = await fetch("/api/settings/reset-database", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  password: resetPassword,
+                  confirmationText: resetConfirmText.trim(),
+                  scope: resetScope,
+                }),
+              });
+              const json = await res.json();
+              if (!res.ok) throw new Error(json.error ?? "Reset failed");
+              toast.success(json.message ?? "Database reset completed");
+              setResetModalOpen(false);
+              setResetPassword("");
+              setResetConfirmText("");
+              await load();
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Database reset failed");
+            } finally {
+              setResetting(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-900">
+            <strong>Warning:</strong> All selected records will be permanently removed.
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[#5C5852]">
+              Reset Scope
+            </label>
+            <Select
+              value={resetScope}
+              onChange={(e) =>
+                setResetScope(
+                  e.target.value as "transactions_and_inventory" | "full_factory_reset"
+                )
+              }
+            >
+              <option value="transactions_and_inventory">
+                Clear Sales, Purchases, Decants, Expenses &amp; Zero All Stock (Keep Products, Suppliers &amp; Customers)
+              </option>
+              <option value="full_factory_reset">
+                Full Factory Reset (Also Delete Products, Brands, Categories, Suppliers &amp; Customers)
+              </option>
+            </Select>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[#5C5852]">
+              Type <code className="rounded bg-[#F4F1EA] px-1.5 py-0.5 font-semibold text-red-700">RESET DATABASE</code> to confirm
+            </label>
+            <Input
+              required
+              value={resetConfirmText}
+              onChange={(e) => setResetConfirmText(e.target.value)}
+              placeholder="RESET DATABASE"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-[#5C5852]">
+              Confirm Admin Password *
+            </label>
+            <Input
+              required
+              type="password"
+              value={resetPassword}
+              onChange={(e) => setResetPassword(e.target.value)}
+              placeholder="Enter your login password"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              disabled={resetting}
+              onClick={() => setResetModalOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="danger"
+              disabled={resetting || resetConfirmText.trim() !== "RESET DATABASE" || !resetPassword}
+            >
+              <Lock className="h-3.5 w-3.5" />
+              {resetting ? "Resetting Database..." : "Confirm & Reset Database"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }
